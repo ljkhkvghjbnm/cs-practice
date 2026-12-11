@@ -1,22 +1,15 @@
 
 import json
 
-
 def csv_to_records(text: str) -> list[dict]:
-    """CSV с заголовком -> список словарей. Значения остаются строками."""
-    rows = [line for line in text.splitlines() if line.strip()]
-    if not rows:
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
         return []
-    headers = [h.strip() for h in rows[0].split(",")]
-    records = []
-    for line in rows[1:]:
-        values = [v.strip() for v in line.split(",")]
-        records.append(dict(zip(headers, values)))
-    return records
+    headers = lines[0].split(",")
+    return [dict(zip(headers, line.split(","))) for line in lines[1:]]
 
-
-def _convert(value: str):
-    v = value.strip()
+def _to_type(v: str):
+    v = v.strip()
     if v.lower() in ("true", "yes"):
         return True
     if v.lower() in ("false", "no"):
@@ -31,43 +24,30 @@ def _convert(value: str):
         pass
     return v
 
-
 def parse_settings(lines: list[str]) -> dict:
-    """Простой YAML: «ключ: значение», списки через «- », комментарии после #."""
-    settings = {}
-    current_list_key = None
+    res, key_list = {}, None
     for line in lines:
-        if "#" in line:
-            line = line.split("#", 1)[0]
-        stripped = line.strip()
-        if not stripped:
+        line = line.split("#", 1)[0]
+        s = line.strip()
+        if not s:
             continue
-        if stripped.startswith("- "):
-            if current_list_key is not None:
-                settings[current_list_key].append(_convert(stripped[2:]))
+        if s.startswith("- "):
+            if key_list is not None:
+                res[key_list].append(_to_type(s[2:]))
             continue
-        if ":" in stripped:
-            key, _, value = stripped.partition(":")
-            key = key.strip()
-            value = value.strip()
-            if value == "":
-                settings[key] = []
-                current_list_key = key
+        if ":" in s:
+            k, _, v = s.partition(":")
+            k, v = k.strip(), v.strip()
+            if not v:
+                res[k] = []
+                key_list = k
             else:
-                settings[key] = _convert(value)
-                current_list_key = None
-    return settings
-
+                res[k] = _to_type(v)
+                key_list = None
+    return res
 
 def merge_by_key(rows: list[dict], extra: dict, key: str = "id") -> list[dict]:
-    """Дополняет записи сведениями из словаря по значению ключа key."""
-    merged = []
-    for row in rows:
-        extra_entry = extra.get(row.get(key), {})
-        merged.append({**extra_entry, **row})
-    return merged
-
+    return [{**extra.get(r.get(key), {}), **r} for r in rows]
 
 def records_to_json(records: list[dict]) -> str:
-    """Список словарей в JSON: отступ 2, ключи по алфавиту, кириллица как есть."""
     return json.dumps(records, ensure_ascii=False, indent=2, sort_keys=True)
