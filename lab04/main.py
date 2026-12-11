@@ -5,9 +5,7 @@ def main():
     lines = sys.stdin.read().splitlines()
     
     valid_records = read_valid(lines)
-    
-    # Подсчёт пропущенных непустых строк:
-    # используем parse_record и ловим ValueError — это единственное место принятия решения
+   
     skipped_count = 0
     for line in lines:
         if not line.strip():
