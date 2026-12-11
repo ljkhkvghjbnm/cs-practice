@@ -1,12 +1,25 @@
 
 import json
 
-def csv_to_records(text: str) -> list[dict]:
-    lines = [l for l in text.splitlines() if l.strip()]
+def csv_to_records(csv_string):
+    if not csv_string.strip():
+        return 
+    
+    lines = csv_string.strip().split('\n')
     if not lines:
-        return []
-    headers = lines[0].split(",")
-    return [dict(zip(headers, line.split(","))) for line in lines[1:]]
+        return 
+    
+    headers = [h.strip() for h in lines.split(',')]
+    records = 
+    
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        values = [v.strip() for v in line.split(',')]
+        record = {headers[i]: values[i] for i in range(len(headers))}
+        records.append(record)
+    
+    return records
 
 def _to_type(v: str):
     v = v.strip()
@@ -24,27 +37,38 @@ def _to_type(v: str):
         pass
     return v
 
-def parse_settings(lines: list[str]) -> dict:
-    res, key_list = {}, None
+def parse_settings(lines):
+    settings = {}
+    
     for line in lines:
-        line = line.split("#", 1)[0]
-        s = line.strip()
-        if not s:
+        line = line.strip()
+       
+        if not line or line.startswith('#'):
             continue
-        if s.startswith("- "):
-            if key_list is not None:
-                res[key_list].append(_to_type(s[2:]))
+        
+        if ':' not in line:
             continue
-        if ":" in s:
-            k, _, v = s.partition(":")
-            k, v = k.strip(), v.strip()
-            if not v:
-                res[k] = []
-                key_list = k
-            else:
-                res[k] = _to_type(v)
-                key_list = None
-    return res
+            
+        key, value = line.split(':', 1)
+        key = key.strip()
+        value = value.strip()
+        
+        if value.lower() == 'true':
+            settings[key] = True
+        elif value.lower() == 'false':
+            settings[key] = False
+        else:
+           
+            try:
+                num_str = value.replace(',', '.')
+                if '.' in num_str or num_str.isdigit():
+                    settings[key] = float(num_str) if '.' in num_str else int(num_str)
+                    continue
+            except ValueError:
+                pass
+            settings[key] = value
+    
+    return settings
 
 def merge_by_key(rows: list[dict], extra: dict, key: str = "id") -> list[dict]:
     return [{**extra.get(r.get(key), {}), **r} for r in rows]
